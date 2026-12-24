@@ -549,15 +549,15 @@ else if (isset($_REQUEST["do"]))
         }
 
         // async does not work on Edge
-        //async function initPlayer() {
-        function initPlayer() {
+        async function initPlayer() {
+        // function initPlayer() {
             // When using the UI, the player is made automatically by the UI object.
             const video = document.getElementById('video');
             const ui = video['ui'];
             const controls = ui.getControls();
             const player = controls.getPlayer();
 
-            player.configure('streaming.useNativeHlsOnSafari', true);
+            player.configure('streaming.preferNativeHls', true);
 
             // Attach player and ui to the window to make it easy to access in the JS console.
             window.player = player;
@@ -572,8 +572,8 @@ else if (isset($_REQUEST["do"]))
             // This is an asynchronous process.
             try {
                 // await does not work on Edge
-                // await player.load(manifestUri);
-                player.load(manifestUri);
+                await player.load(manifestUri);
+                // player.load(manifestUri);
                 // This runs if the asynchronous load is successful.
                 console.log('The video has now been loaded!');
                 //         video.requestFullscreen().catch(err => {

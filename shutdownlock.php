@@ -49,7 +49,7 @@ function adjust_lock($increment) {
     if($sd_lock_value < 0) {
         $sd_lock_value = 0;
     }
-
+    // POST on yourserver NULL or - All Hosts - in mythweb
     $xml_response = http_request("POST", "Myth/PutSetting",
                                  "Key=MythShutdownLock&Value=$sd_lock_value");
     $sd_lock_bool = parse_xml_response($xml_response, "bool");

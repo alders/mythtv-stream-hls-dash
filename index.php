@@ -544,10 +544,10 @@ done";
             $create_hls_dir  = "/usr/bin/sudo -u".$webuser." /usr/bin/mkdir -p ".$hls_path."/".$filename.";";
             $create_live_dir = "";
             $create_vod_dir  = "";
-            $option_hls  = "/dev/null";
-            $option_live = "/dev/null";
-            $option_vod  = "/dev/null";
-            $option_mp4  = "/dev/null";
+            $option_hls  = "[select=\'v,a\':f=mp4]/dev/null";
+            $option_live = "[select=\'v,a\':f=mp4]/dev/null";
+            $option_vod  = "[select=\'v,a\':f=mp4]/dev/null";
+            $option_mp4  = "[select=\'v,a\':f=mp4]/dev/null";
             $sub_mapping = "";
             $sub_format  = "";
             $nb_renditions = 0;
@@ -850,7 +850,7 @@ done";
                 for ($k=0; $k < sizeOf($audiolanguagefound[0]); $k++)
                 {
                     $mapping .= "    -map a:".$audiolanguagefound[0][$k][2]." -c:a:".$audio_stream_number." aac -b:a:".$audio_stream_number." ".$settings[$_REQUEST["quality"][$i]]["abitrate"]."k \
-              -metadata:s:a:".$audio_stream_number." language=".$audiolanguagefound[0][$k][1]." -metadata:s:a:".$audio_stream_number++." name=".$audiolanguagefound[0][$k][0]["name"]." \\\n";
+          -metadata:s:a:".$audio_stream_number." language=".$audiolanguagefound[0][$k][1]." -metadata:s:a:".$audio_stream_number++." name=".$audiolanguagefound[0][$k][0]["name"]." \\\n";
                     if (isset($_REQUEST["removecut"]) and $_REQUEST["removecut"]==="on" and isset($_REQUEST["checkbox_subtitles"]))
                     {
                         // NOTE: could not find a way, in one processing step without transcoding, to include video, all audio files and additionally one subtitle stream.
@@ -860,7 +860,7 @@ done";
                 }
             }
         }
-        $mapping .= "    -ac 2  \\\n";
+        $mapping .= "          -ac 2  \\\n";
         fwrite($fp, "/usr/bin/sudo -u".$webuser." /usr/bin/bash -c '/usr/bin/echo `date`: encode start >> ".$hls_path."/".$filename."/status.txt';
 ".$create_vod_dir."
 ".$create_live_dir."
@@ -1095,7 +1095,7 @@ done\n");
       const eventButton = document.getElementById("eventButtonId");
       const vlcCheckbox = document.getElementById("vlcCheckbox");
 
-      window.addEventListener('load', () => {
+      window.addEventListener('load', async () => {
               vlcCheckbox.addEventListener("change", () => {
                       // Update the buttons based on the checkbox state
                       for (const fileCheck of fileChecks) {
@@ -1518,16 +1518,17 @@ done\n");
               const controls = ui.getControls();
               const player = controls.getPlayer();
 
-              player.configure('streaming.preferNativeHls', false);
+              player.configure('streaming.preferNativeHls', true);
 
               // Attach player and ui to the window to make it easy to access in the JS console.
               window.player = player;
               window.ui = ui;
+              ui.configure('castReceiverAppId', '930DEB06');
 
-              const config = {
-                  castReceiverAppId: 'shaka-player',
-                      };
-              ui.configure(config);
+              // const config = {
+              //    castReceiverAppId: 'shaka-player',
+              //        };
+              // ui.configure(config);
 
               // Listen for error events.
               player.addEventListener('error', onPlayerErrorEvent);
@@ -1627,6 +1628,8 @@ done\n");
       }
 
       document.addEventListener('DOMContentLoaded', initApp);
+      // Listen to the custom shaka-ui-loaded event, to wait until the UI is loaded.
+      document.addEventListener('shaka-ui-loaded', initPlayer);
       // Listen to the custom shaka-ui-load-failed event, in case Shaka Player fails
       // to load (e.g. due to lack of browser support).
       document.addEventListener('shaka-ui-load-failed', initFailed);
