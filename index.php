@@ -35,11 +35,16 @@ $yourserver = $xml->Database->Host;
 
 // Different hw acceleration options
 // NOTE: only "h264" and "nohwaccel" have been tested and are known to work
+// see bug https://code.ffmpeg.org/FFmpeg/FFmpeg/issues/21024
 $hwaccels = array(
     "h264"      => array("encoder" => "h264_vaapi", "decoder" => "h264_vaapi", "scale" => "format=nv12|vaapi,hwupload,scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128"),
-    "h265"      => array("encoder" => "hevc_vaapi", "decoder" => "hevc_vaapi", "scale" => "scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128 -hwaccel_output_format vaapi"),
-    "qsv"       => array("encoder" => "h264_qsv",   "decoder" => "h264_qsv",   "scale" => "scale_qsv",   "hwaccel" => "-hwaccel qsv  -qsv_device -hwaccel_device /dev/dri/renderD128 -c:v h264_qsv"),
-    "nvenc"     => array("encoder" => "h264_nvenc", "decoder" => "h264_nvenc", "scale" => "scale",       "hwaccel" => "-hwaccel cuda -vaapi_device /dev/dri/renderD128 -hwaccel_output_format nvenc"),
+    "2chan_h264_acc" => array("encoder" => "h264_vaapi", "decoder" => "h264_vaapi", "scale" => "format=nv12|vaapi,hwupload,split=2[v0][v1];[v0][v1]hstack_vaapi=inputs=2,scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128"),
+    // Untested: decoder and hwaccel flags follow the ffmpeg documentation
+    "h265"      => array("encoder" => "hevc_vaapi", "decoder" => "hevc", "scale" => "format=nv12|vaapi,hwupload,scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128 -hwaccel_output_format vaapi"),
+    // Untested: the original used -qsv_device and -hwaccel_device, which are not valid together
+    "qsv"       => array("encoder" => "h264_qsv",   "decoder" => "h264",   "scale" => "scale_qsv",   "hwaccel" => "-init_hw_device vaapi=va:/dev/dri/renderD128 -init_hw_device qsv=qs@va -filter_hw_device qs -hwaccel qsv -hwaccel_output_format qsv"),
+    // Untested: CUDA uses its own scaler and output format, not the VAAPI device
+    "nvenc"     => array("encoder" => "h264_nvenc", "decoder" => "h264",   "scale" => "scale_cuda", "hwaccel" => "-hwaccel cuda -hwaccel_output_format cuda"),
     "nohwaccel" => array("encoder" => "libx264",    "decoder" => "libx264",    "scale" => "scale",       "hwaccel" => ""),
 );
 
@@ -80,34 +85,39 @@ foreach ($resolutions as $resolution => $resolutionSettings) {
 
 $keys = array_keys($settings);
 
-if (isset($_REQUEST["filename"]))
-{
-    $parts = explode("_", $_REQUEST["filename"]);
-    if (count($parts) != 2 || !ctype_digit($parts[0]) || !ctype_digit($parts[1]))
+try {
+    if (isset($_REQUEST["filename"]))
     {
-        throw new InvalidArgumentException('Invalid filename');
+        $parts = explode("_", $_REQUEST["filename"]);
+        if (count($parts) != 2 || !ctype_digit($parts[0]) || !ctype_digit($parts[1]))
+        {
+            throw new InvalidArgumentException('Invalid filename');
+        }
     }
-}
-if (isset($_REQUEST["quality"]))
-{
-    if (!array_key_exists($_REQUEST["quality"][0], $settings))
+    if (isset($_REQUEST["quality"]))
     {
-        throw new InvalidArgumentException('Invalid quality');
+        if (!array_key_exists($_REQUEST["quality"][0], $settings))
+        {
+            throw new InvalidArgumentException('Invalid quality');
+        }
     }
-}
-if (isset($_REQUEST["clippedlength"]))
-{
-    if (!is_numeric($_REQUEST["clippedlength"]))
+    if (isset($_REQUEST["clippedlength"]))
     {
-        throw new InvalidArgumentException('Invalid clippedlength');
+        if (!is_numeric($_REQUEST["clippedlength"]))
+        {
+            throw new InvalidArgumentException('Invalid clippedlength');
+        }
     }
-}
-if (isset($_REQUEST["length"]))
-{
-    if (!is_numeric($_REQUEST["length"]))
+    if (isset($_REQUEST["length"]))
     {
-        throw new InvalidArgumentException('Invalid length');
+        if (!is_numeric($_REQUEST["length"]))
+        {
+            throw new InvalidArgumentException('Invalid length');
+        }
     }
+} catch (InvalidArgumentException $e) {
+    http_response_code(400);
+    exit(htmlspecialchars($e->getMessage()));
 }
 
 $file_list = scandir($hls_path);
@@ -833,9 +843,7 @@ done";
         ".$library." \
         -b:v:$i ".$settings[$_REQUEST["quality"][$i]]["vbitrate"]."k \
         -maxrate:v:$i ".$settings[$_REQUEST["quality"][$i]]["vbitrate"]."k \
-        -bufsize:v:$i 1.5*".$settings[$_REQUEST["quality"][$i]]["vbitrate"]."k \
-        -crf 23 \
-        -preset veryfast \
+        -bufsize:v:$i ".(int)round(1.5*$settings[$_REQUEST["quality"][$i]]["vbitrate"])."k \
         -g 48 \
         -keyint_min 48 \
         -sc_threshold 0 \
@@ -874,7 +882,9 @@ cd ".$hls_path."/;
     ".$fileinput." \
     -progress ".$filename."/progress-log.txt \
     -live_start_index 0 \
-    -tune film \
+    ".((($hwaccels[$_REQUEST["hw"]]["encoder"]) === "libx264") ? "-tune film" : "")." \
+    ".((($hwaccels[$_REQUEST["hw"]]["encoder"]) === "hevc_vaapi") ? "-tag:v hvc1" : "")." \
+    ".((($hwaccels[$_REQUEST["hw"]]["encoder"]) === "h264_nvenc") ? "-rc vbr" : "")." \
     -metadata title=\"".$title_subtitle."\" \
     -force_key_frames \"expr:gte(t,n_forced*2)\" \
     ".$filter_complex." \

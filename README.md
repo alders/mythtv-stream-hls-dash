@@ -1,3 +1,10 @@
+---
+author: Dennis Alders
+date: \<2023-10-15 Sun\>
+lang: en
+title: MythTV stream MPEG-DASH and HLS with fMP4 segments
+---
+
 # Description
 
 HTTP Live streaming and DASH support for
@@ -230,7 +237,7 @@ index 2d75b5e0ab..42abea28ac 100644
                          </div>
                          <ng-template #title>
 -                            {{video.Title}}
-+                            <a href="{{URLencode('http://yourserver/mythtv-stream-hls-dash/index.php?videoid=' + video.Id)}}" target="_blank">{{video.Title}}</a>
++                            <a href="{{URLencode('http://yourserver/mythtv-stream-hls-dash/video.php?videoid=' + video.Id)}}" target="_blank">{{video.Title}}</a>
                          </ng-template>
                      </td>
                      <td style="flex-basis: 3%" class="p-1">
@@ -653,8 +660,7 @@ id="user-interface" width="750" />
 
 As illustrated in Figure 6, two additional buttons have been introduced,
 providing users with new functionality: `Cleanup Event` [^14] and
-`MP4 or
-Download`.
+`MP4 or Download`.
 
 ### Removing HLS Playlist Files to Save Disk Space
 
@@ -1219,10 +1225,10 @@ exit 0
 
 </details>
 
-A slightly more interesting User Job would be to add `--data-urlencode
-"hls_playlist_type[]=event"` and / or `--data-urlencode
-"vod=on"` to the second `curl` command, which would create playlist type
-`event` and / or `vod` on the fly as well.
+A slightly more interesting User Job would be to add
+`--data-urlencode "hls_playlist_type[]=event"` and / or
+`--data-urlencode "vod=on"` to the second `curl` command, which would
+create playlist type `event` and / or `vod` on the fly as well.
 
 It would be even more interesting to add such a User Job at the start of
 a recording, creating playlist streams while recording. Unfortunately,
@@ -1334,8 +1340,6 @@ details.
 ## Patches
 
 Feedback, patches, other contributions and ideas are welcome!
-
-# Footnotes
 
 [^1]: `mythffmpeg` can be used instead, but does not support subtitles.
 

@@ -97,6 +97,9 @@ should be taken. Use at your own risk.
   - Firmware Version 20230713 or later
 
 ** Install dependencies
+:PROPERTIES:
+:ID:       6744fda3-f491-4678-81a0-28678f87c549
+:END:
 
 You can install MythTV using dnf as shown below. However, for the complete
 experience, building from [[https://www.mythtv.org/wiki/Build_from_Source][source]] is required.
@@ -118,6 +121,9 @@ sudo chmod -R 755 /var/www/html
 #+end_src
 
 ** Configure sudo
+:PROPERTIES:
+:ID:       6afd7d8b-99d7-4f40-861b-b0cdb2f39cbf
+:END:
 
 The backend code produces =bash= scripts. The commands within these scripts should be executed as a web content owner user, e.g. =apache=[fn:2], using =sudo=.
 #+begin_src shell -n
@@ -145,6 +151,9 @@ sudo -uapache rsync -avh dist/ /var/www/html/dist/
 #+end_src
 
 ** Install mythtv-stream-hls-dash
+:PROPERTIES:
+:ID:       8c0469dd-73b8-4850-844e-3eaadfd5622a
+:END:
 
 #+begin_src shell -n
 git clone https://github.com/alders/mythtv-stream-hls-dash.git
@@ -191,6 +200,9 @@ index 8502305b..7bf3db0b 100644
 #+end_html
 
 ** Patch Web Application
+:PROPERTIES:
+:ID:       504328ea-91ed-41f9-9310-53dc23673a9d
+:END:
 
 Optionally change a few lines in the [[https://www.mythtv.org/wiki/Web_Application][Web Application]][fn:4] code to allow
 recording and / or video and / or live tv selection from your browser. Replace
@@ -242,7 +254,7 @@ index 2d75b5e0ab..42abea28ac 100644
                          </div>
                          <ng-template #title>
 -                            {{video.Title}}
-+                            <a href="{{URLencode('http://yourserver/mythtv-stream-hls-dash/index.php?videoid=' + video.Id)}}" target="_blank">{{video.Title}}</a>
++                            <a href="{{URLencode('http://yourserver/mythtv-stream-hls-dash/video.php?videoid=' + video.Id)}}" target="_blank">{{video.Title}}</a>
                          </ng-template>
                      </td>
                      <td style="flex-basis: 3%" class="p-1">
@@ -462,6 +474,9 @@ sudo make install
 #+end_html
 
 ** In memory processing
+:PROPERTIES:
+:ID:       0deb5004-96ee-4a79-ab50-14a25d886ea5
+:END:
 
 Optional step, add these (or similar) lines depending on your installation to
 =/etc/fstab= to create a ramdisk for playlist =live= and =channel=.
@@ -483,6 +498,9 @@ tmpfs                                           /var/www/html/channel tmpfs node
 #+end_html
 
 ** Additional configuration
+:PROPERTIES:
+:ID:       d3e0e249-c5e9-4634-9f00-4584dca4c996
+:END:
 
 Required configuration (check the =php= files):
 - $webroot -- This is the root of your web server.
@@ -502,9 +520,15 @@ Optional configuration (check the =php= files):
 - $sublangpref -- This array contains your preferred languages in order. If
   available, the first match from top to bottom will be used as subtitle.
 ** Allow JavaScript
+:PROPERTIES:
+:ID:       63bf8b77-8b4f-48f7-bf5c-7291ccd13d9d
+:END:
 
 Allow JavaScript in your browser.
 * HTTP streaming
+:PROPERTIES:
+:ID:       743be6f2-4c4c-47ba-bb76-4aca48aa026c
+:END:
 ** Example
 :PROPERTIES:
 :ID:       9a8352eb-150b-4c83-a0fd-30edde384457
@@ -548,6 +572,9 @@ The user interface provides the following options, listed from top to bottom:
   satisfied with your selections.
 
 *** Example and Variations
+:PROPERTIES:
+:ID:       05ad7418-9034-4534-b1f9-de0788acceec
+:END:
 
 The selections shown in Figure 1 are used as a running example below. Note that
 the user interface for selecting a video instead of a recording from [[https://www.mythtv.org/wiki/Web_Application][Web
@@ -592,6 +619,9 @@ selected in Figure 1, in the first processing step the video is remuxed to an =M
 [[file:screenshots/remuxing-video.png]]
 
 *** Control Buttons
+:PROPERTIES:
+:ID:       00046945-24c6-403e-a0f5-1bea203fdc55
+:END:
 
 Below the available recording list box, three buttons are provided for convenient control:
 - *Delete Files*: This button allows you to delete files, making it easy to manage your recordings [fn:11].
@@ -604,6 +634,9 @@ Below the available recording list box, three buttons are provided for convenien
   control over the app from your browser.
 
 *** Radio Button
+:PROPERTIES:
+:ID:       af08d152-18a9-4992-85ba-3f9d8a8b3820
+:END:
 
 A radio button is also provided, allowing for playback in VLC once the video
 stream becomes available. More on this below.
@@ -671,23 +704,35 @@ providing users with new functionality: =Cleanup Event= [fn:13] and =MP4 or
 Download=.
 
 *** Removing HLS Playlist Files to Save Disk Space
+:PROPERTIES:
+:ID:       73cd78db-95d4-4c70-8beb-8e906226313d
+:END:
 
 If you have both =HLS= and =HLS VOD= playlists, you may want to consider removing
 the =HLS= playlist files to save disk space. The =Cleanup Event= button allows you
 to easily remove these files.
 
 *** How to Remove HLS Playlist Files
+:PROPERTIES:
+:ID:       ddac9385-ea55-40a5-959d-111fe73ff5a8
+:END:
 
 1. Click on the =Cleanup Event= button.
 2. The =HLS= playlist files will be removed, freeing up disk space.
 
 *** What to Expect After Encoding
+:PROPERTIES:
+:ID:       2e615a82-da8c-4390-b008-d37f23a93bf8
+:END:
 
 After encoding is complete, you will see an updated interface that includes the
 =MP4 or Download= button. This button is only visible after the encoding process
 has finished and subtitles have been added to the video.
 
 *** Playback on Older Devices
+:PROPERTIES:
+:ID:       867fba89-9a5d-4ac7-b7c0-78c6c1bea5ca
+:END:
 
 If you have older devices that don't support the Shaka video player, you can
 still play media using the buttons provided. These buttons link to the various
@@ -695,6 +740,9 @@ manifest files, allowing you to play the media on devices that don't support the
 Shaka player.
 
 *** Chromecast Support
+:PROPERTIES:
+:ID:       f3bcd98b-1513-4ffc-a2af-3c736feb5d9f
+:END:
 
 Figure 7 shows the same interface now with the radio button checked.
 
@@ -1213,6 +1261,9 @@ sleep 3 && /usr/bin/sudo /usr/bin/screen -ls 10100_20231101212100_encode  | /usr
 #+end_html
 
 *** Limitations
+:PROPERTIES:
+:ID:       b353d855-644c-46c6-aa90-02c606060bad
+:END:
 
 - The current project code needs to be refactored in order to remove duplicate code.
 - DVD menus and ISO files are not supported.
@@ -1220,6 +1271,9 @@ sleep 3 && /usr/bin/sudo /usr/bin/screen -ls 10100_20231101212100_encode  | /usr
 - A design choice has been made to symlink =mp4= files rather than to encode them.
 
 ** User jobs
+:PROPERTIES:
+:ID:       50109006-7b2e-4837-a6cf-501fe9e336fa
+:END:
 [[https://www.mythtv.org/wiki/User_Jobs][User Jobs]] are customized tasks which can act on MythTV recordings. One can
 export recordings in =MP4= format by making use of the =mythtv-stream-hls-dash= web
 server for offline viewing.
@@ -1324,7 +1378,13 @@ user are shown in table 2[fn:17].
 |      |       | ✅  | ✅  |
 
 * Live TV
+:PROPERTIES:
+:ID:       6eda86b3-e9e5-4b62-80e9-74c594a93a5f
+:END:
 ** User interface
+:PROPERTIES:
+:ID:       5400a166-889f-4c59-94d2-c703065433d5
+:END:
 
 Figure 8 shows the user interface of =hdhomerunstream= while selecting a TV
 channel.
@@ -1358,6 +1418,9 @@ The user interface provides the following options, listed from top to bottom:
   channel name.
 
 ** Limitations
+:PROPERTIES:
+:ID:       adf2e08c-2ee4-4f5e-af47-7e7eeab92202
+:END:
 
 - The HDHomeRun tuner is hardcoded. The tuner is basically assumed to be
   reserved no checks are implemented.
@@ -1395,6 +1458,9 @@ MythTV-stream-hls-dash is licensed under the GPLv3, see LICENSE for details.
 Feedback, patches, other contributions and ideas are welcome!
 
 * Footnotes
+:PROPERTIES:
+:ID:       95b15b6b-4710-4014-8f0e-23dc93251623
+:END:
 
 [fn:1] =mythffmpeg= can be used instead, but does not support subtitles.
 

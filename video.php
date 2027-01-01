@@ -37,9 +37,13 @@ $hwaccels = array(
     "h264_stereo3d_sbs_ml"       => array("encoder" => "h264_vaapi", "decoder" => "h264_vaapi", "scale" => "stereo3d=sbs2l:ml,format=nv12|vaapi,setsar=4:2,hwupload,scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128"),
     "h264_stereo3d_stereoscopic" => array("encoder" => "h264_vaapi", "decoder" => "h264_vaapi", "scale" => "stereo3d=sbs2l:arcc,format=nv12|vaapi,setsar=4:2,hwupload,scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128"),
     "h264_stereo3d_tbl_ml"       => array("encoder" => "h264_vaapi", "decoder" => "h264_vaapi", "scale" => "stereo3d=tb2l:ml,format=nv12|vaapi,setsar=1:1,hwupload,scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128"),
-    "h265"                       => array("encoder" => "hevc_vaapi", "decoder" => "hevc_vaapi", "scale" => "scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128 -hwaccel_output_format vaapi"),
-    "qsv"                        => array("encoder" => "h264_qsv",   "decoder" => "h264_qsv",   "scale" => "scale_qsv",   "hwaccel" => "-hwaccel qsv  -qsv_device -hwaccel_device /dev/dri/renderD128 -c:v h264_qsv"),
-    "nvenc"                      => array("encoder" => "h264_nvenc", "decoder" => "h264_nvenc", "scale" => "scale",       "hwaccel" => "-hwaccel cuda -vaapi_device /dev/dri/renderD128 -hwaccel_output_format nvenc"),
+
+    // Untested: decoder and hwaccel flags follow the ffmpeg documentation
+    "h265"      => array("encoder" => "hevc_vaapi", "decoder" => "hevc", "scale" => "format=nv12|vaapi,hwupload,scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128 -hwaccel_output_format vaapi"),
+    // Untested: the original used -qsv_device and -hwaccel_device, which are not valid together
+    "qsv"       => array("encoder" => "h264_qsv",   "decoder" => "h264",   "scale" => "scale_qsv",   "hwaccel" => "-init_hw_device vaapi=va:/dev/dri/renderD128 -init_hw_device qsv=qs@va -filter_hw_device qs -hwaccel qsv -hwaccel_output_format qsv"),
+    // Untested: CUDA uses its own scaler and output format, not the VAAPI device
+    "nvenc"     => array("encoder" => "h264_nvenc", "decoder" => "h264",   "scale" => "scale_cuda", "hwaccel" => "-hwaccel cuda -hwaccel_output_format cuda"),
     "nohwaccel"                  => array("encoder" => "libx264",    "decoder" => "libx264",    "scale" => "scale",       "hwaccel" => ""),
 );
 
@@ -80,23 +84,34 @@ foreach ($resolutions as $resolution => $resolutionSettings) {
 
 $keys = array_keys($settings);
 
-if (isset($_REQUEST["videoid"]))
-{
+$quality = $_GET['quality'] ?? ['high480'];
+$hw      = $_GET['hw'] ?? 'h264';
+$videoid = $_GET["videoid"] ?? '1';
+
+try {
+    if (!is_array($quality)) {
+        throw new InvalidArgumentException('Invalid quality');
+    }
+    foreach ($quality as $q) {
+        if (!is_string($q) || !array_key_exists($q, $settings)) {
+            throw new InvalidArgumentException('Invalid quality');
+        }
+    }
+
+    if (!is_string($hw) || !array_key_exists($hw, $hwaccels)) {
+        throw new InvalidArgumentException('Invalid hardware acceleration');
+    }
+
     if (!ctype_digit($_REQUEST["videoid"]))
     {
         throw new InvalidArgumentException('Invalid videoid');
     }
-}
-if (isset($_REQUEST["quality"]))
-{
-    if (!array_key_exists($_REQUEST["quality"][0], $settings))
-    {
-        throw new InvalidArgumentException('Invalid quality');
-    }
+} catch (InvalidArgumentException $e) {
+    http_response_code(400);
+    exit(htmlspecialchars($e->getMessage()));
 }
 
 $file_list = scandir($hls_path);
-$videoid = $_REQUEST["videoid"];
 $file_list[] = $videoid;
 
 $ids = array();
@@ -751,9 +766,7 @@ done";
         ".$library." \
         -b:v:$i ".$settings[$_REQUEST["quality"][$i]]["vbitrate"]."k \
         -maxrate:v:$i ".$settings[$_REQUEST["quality"][$i]]["vbitrate"]."k \
-        -bufsize:v:$i 1.5*".$settings[$_REQUEST["quality"][$i]]["vbitrate"]."k \
-        -crf 23 \
-        -preset veryfast \
+        -bufsize:v:$i ".(int)round(1.5*$settings[$_REQUEST["quality"][$i]]["vbitrate"])."k \
         -g 48 \
         -keyint_min 48 \
         -sc_threshold 0 \
@@ -787,7 +800,9 @@ done";
           ".$fileinput." \
           -progress ".$videoid."/progress-log.txt \
           -live_start_index 0 \
-          -tune film \
+          ".((($hwaccels[$_REQUEST["hw"]]["encoder"]) === "libx264") ? "-tune film" : "")." \
+          ".((($hwaccels[$_REQUEST["hw"]]["encoder"]) === "hevc_vaapi") ? "-tag:v hvc1" : "")." \
+          ".((($hwaccels[$_REQUEST["hw"]]["encoder"]) === "h264_nvenc") ? "-rc vbr" : "")." \
           -metadata title=\"".$title_subtitle."\" \
           -force_key_frames \"expr:gte(t,n_forced*2)\" \
           ".$filter_complex." \

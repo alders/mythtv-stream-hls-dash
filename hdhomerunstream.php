@@ -28,9 +28,12 @@ $webuser = "apache";
 // NOTE: only "h264" and "nohwaccel" have been tested and are known to work
 $hwaccels = array(
     "h264"      => array("encoder" => "h264_vaapi", "decoder" => "h264_vaapi", "scale" => "format=nv12|vaapi,hwupload,scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128"),
-    "h265"      => array("encoder" => "hevc_vaapi", "decoder" => "hevc_vaapi", "scale" => "scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128 -hwaccel_output_format vaapi"),
-    "qsv"       => array("encoder" => "h264_qsv",   "decoder" => "h264_qsv",   "scale" => "scale_qsv",   "hwaccel" => "-hwaccel qsv  -qsv_device -hwaccel_device /dev/dri/renderD128 -c:v h264_qsv"),
-    "nvenc"     => array("encoder" => "h264_nvenc", "decoder" => "h264_nvenc", "scale" => "scale",       "hwaccel" => "-hwaccel cuda -vaapi_device /dev/dri/renderD128 -hwaccel_output_format nvenc"),
+    // Untested: decoder and hwaccel flags follow the ffmpeg documentation
+    "h265"      => array("encoder" => "hevc_vaapi", "decoder" => "hevc", "scale" => "format=nv12|vaapi,hwupload,scale_vaapi", "hwaccel" => "-hwaccel vaapi -vaapi_device /dev/dri/renderD128 -hwaccel_output_format vaapi"),
+    // Untested: the original used -qsv_device and -hwaccel_device, which are not valid together
+    "qsv"       => array("encoder" => "h264_qsv",   "decoder" => "h264",   "scale" => "scale_qsv",   "hwaccel" => "-init_hw_device vaapi=va:/dev/dri/renderD128 -init_hw_device qsv=qs@va -filter_hw_device qs -hwaccel qsv -hwaccel_output_format qsv"),
+    // Untested: CUDA uses its own scaler and output format, not the VAAPI device
+    "nvenc"     => array("encoder" => "h264_nvenc", "decoder" => "h264",   "scale" => "scale_cuda", "hwaccel" => "-hwaccel cuda -hwaccel_output_format cuda"),
     "nohwaccel" => array("encoder" => "libx264",    "decoder" => "libx264",    "scale" => "scale",       "hwaccel" => ""),
 );
 
@@ -159,53 +162,74 @@ $VideoMultiplexList = get_videomultiplexlist();
 
 $channels = get_channel_info_list($VideoMultiplexList);
 
-if (isset($_REQUEST["channel"]))
-{
-    if (!array_key_exists($_REQUEST["channel"], $channels))
-    {
+$channel = $_GET['channel'] ?? null;
+$quality = $_GET['quality'] ?? ['high480'];
+$hw      = $_GET['hw'] ?? 'h264';
+
+try {
+    if (!is_string($channel) || !array_key_exists($channel, $channels)) {
         throw new InvalidArgumentException('Invalid channel');
     }
-}
 
-if (isset($_REQUEST["quality"]))
-{
-    if (!array_key_exists($_REQUEST["quality"][0], $settings))
-    {
+    if (!is_array($quality)) {
         throw new InvalidArgumentException('Invalid quality');
     }
+    foreach ($quality as $q) {
+        if (!is_string($q) || !array_key_exists($q, $settings)) {
+            throw new InvalidArgumentException('Invalid quality');
+        }
+    }
+
+    if (!is_string($hw) || !array_key_exists($hw, $hwaccels)) {
+        throw new InvalidArgumentException('Invalid hardware acceleration');
+    }
+} catch (InvalidArgumentException $e) {
+    http_response_code(400);
+    exit(htmlspecialchars($e->getMessage()));
 }
 
-$select_box = "<div style=\"float:left;width:90%;\"><form action=\"hdhomerunstream.php\" method=\"GET\">";
-$select_box .= "<label for=\"quality\">Adaptive Bitrate Streaming (ABR): </label><select class=\"select\" name=\"quality[]\" size=4 multiple required>";
+$select_box = "<form action=\"hdhomerunstream.php\" method=\"GET\">";
+
+// ABR quality (multiple select)
+$select_box .= "<div style=\"float:left;width:90%;\">";
+$select_box .= "<label for=\"quality\">Adaptive Bitrate Streaming (ABR): </label>";
+$select_box .= "<select id=\"quality\" class=\"select\" name=\"quality[]\" size=\"4\" multiple required>";
 $select_box .= "<option value=\"\" disabled hidden>-- Use Ctrl-Click, Command-Click and Shift-Click to compose ABR --</option>";
 foreach ($settings as $setting => $settingset)
 {
-    $select_box .= "<option value=\"".$setting."\"".((strpos($setting, "high480") !== false)?" selected":"").
-                           ">".preg_replace('/[0-9]+/', '', ucfirst($setting))." Quality ".$settingset["height"]."p".
-                           "</option>\n";
+    $selected = (strpos($setting, "high480") !== false) ? " selected" : "";
+    $select_box .= "<option value=\"" . htmlspecialchars($setting) . "\"$selected>"
+                 . preg_replace('/[0-9]+/', '', ucfirst($setting)) . " Quality " . $settingset["height"] . "p"
+                 . "</option>\n";
 }
-$select_box .= "</form></select></div><br>";
-$select_box .= "<div style=\"float:left;width:90%;\"><form action=\"hdhomerunstream.php\" method=\"GET\">";
-$select_box .= "<label for=\"hwaccel\">HW acceleration: </label><select class=\"select\" name=\"hw\" required>";
+$select_box .= "</select></div><br>";
+
+// HW acceleration
+$select_box .= "<div style=\"float:left;width:90%;\">";
+$select_box .= "<label for=\"hwaccel\">HW acceleration: </label>";
+$select_box .= "<select id=\"hwaccel\" class=\"select\" name=\"hw\" required>";
 $select_box .= "<option value=\"\" disabled hidden>-- Please choose your HW Acceleration --</option>";
 foreach ($hwaccels as $hwaccel => $hwaccelset)
 {
-    $select_box .= "<option value=\"".$hwaccel."\"".(($hwaccel === "h264")?" selected=\"selected\"":"").
-                ">".$hwaccel."".
-                "</option>\n";
+    $selected = ($hwaccel === "h264") ? " selected=\"selected\"" : "";
+    $select_box .= "<option value=\"" . htmlspecialchars($hwaccel) . "\"$selected>" . htmlspecialchars($hwaccel) . "</option>\n";
 }
-$select_box .= "</form></select></div><br>";
+$select_box .= "</select></div><br>";
 
-$select_box .= "<div style=\"float:left;width:90%;\"><form action=\"hdhomerunstream.php\" method=\"GET\">";
+// TV channel
+$select_box .= "<div style=\"float:left;width:90%;\">";
 $select_box .= "<label for=\"channel\">TV Channel: </label>";
-$select_box .= "<select name=\"channel\" required>";
-$select_box .= "<option value=\"\" disabled hidden>-- Please choose a Channel --</option>";
-$select_first = "selected";
-foreach($channels as $key => $value) {
-    $select_box .= "<option value=\"$key\" ".$select_first.">".$value['CallSign']."</option>";
-    $select_first = "";
+$select_box .= "<select id=\"channel\" name=\"channel\" required>";
+$select_box .= "<option value=\"\" disabled hidden selected>-- Please choose a Channel --</option>";
+foreach ($channels as $key => $value)
+{
+    $select_box .= "<option value=\"" . htmlspecialchars($key) . "\">" . htmlspecialchars($value['CallSign']) . "</option>";
 }
-$select_box .= "</select></div><br><div style=\"float:left;width:90%;\"><input type=\"submit\" name=\"do\" value=\"Watch TV\"></div></form>";
+$select_box .= "</select></div><br>";
+
+// Submit button, inside the same form
+$select_box .= "<div style=\"float:left;width:90%;\"><input type=\"submit\" name=\"do\" value=\"Watch TV\"></div>";
+$select_box .= "</form>";
 
 if (isset($_REQUEST['action']) && $_REQUEST["action"] == "delete")
 {
@@ -289,7 +313,9 @@ else if (isset($_REQUEST["do"]))
                                          ".$hwaccels[$_REQUEST["hw"]]["hwaccel"]." \
                                          -txt_format text -txt_page 888 \
                                          -i - -y \
-                                         -tune film \
+                                         ".((($hwaccels[$_REQUEST["hw"]]["encoder"]) === "libx264") ? "-tune film" : "")." \
+                                         ".((($hwaccels[$_REQUEST["hw"]]["encoder"]) === "hevc_vaapi") ? "-tag:v hvc1" : "")." \
+                                         ".((($hwaccels[$_REQUEST["hw"]]["encoder"]) === "h264_nvenc") ? "-rc vbr" : "")." \
                                          -live_start_index 0 \
                                          -force_key_frames \"expr:gte(t,n_forced*2)\" \\\n");
         fwrite($fp, "                                     -filter_complex \"[0:v]");
@@ -327,9 +353,7 @@ else if (isset($_REQUEST["do"]))
                                              ".$hwaccels[$_REQUEST["hw"]]["encoder"]." \
                                              -b:v:$i ".$settings[$_REQUEST["quality"][$i]]["vbitrate"]."k \
                                              -maxrate:v:$i ".$settings[$_REQUEST["quality"][$i]]["vbitrate"]."k \
-                                             -bufsize:v:$i 1.5*".$settings[$_REQUEST["quality"][$i]]["vbitrate"]."k \
-                                             -crf 23 \
-                                             -preset veryfast \
+                                             -bufsize:v:$i ".(int)round(1.5*$settings[$_REQUEST["quality"][$i]]["vbitrate"])."k \
                                              -g 48 \
                                              -keyint_min 48 \
                                              -sc_threshold 0 \
