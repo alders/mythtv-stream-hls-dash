@@ -1,10 +1,3 @@
----
-author: Dennis Alders
-date: \<2023-10-15 Sun\>
-lang: en
-title: MythTV stream MPEG-DASH and HLS with fMP4 segments
----
-
 # Description
 
 HTTP Live streaming and DASH support for

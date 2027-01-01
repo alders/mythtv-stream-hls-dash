@@ -2,6 +2,7 @@
 #+options: c:nil creator:nil d:(not "LOGBOOK") date:t e:t
 #+options: email:nil f:t inline:t num:t p:nil pri:nil prop:nil stat:t tags:t
 #+options: tasks:t tex:t timestamp:t title:t toc:nil todo:t |:t
+
 #+title: MythTV stream MPEG-DASH and HLS with fMP4 segments
 #+date: <2023-10-15 Sun>
 #+author: Dennis Alders
